@@ -1,5 +1,5 @@
 'use strict';
-// Synthetic regression suite; no actual browser data. Includes Ver.3.22.6 operation checks. Run: node tests/regression.cjs
+// Synthetic regression suite; no actual browser data. Includes lossless history and sequential transaction tests. Includes Ver.3.22.6 operation checks. Run: node tests/regression.cjs
 function runRegression(html){
  const match=html.match(/<script[^>]*>([\s\S]*?)<\/script>/);
  if(!match||!/\brender\(\);\s*$/.test(match[1]))throw Error("Application script not found");
@@ -126,6 +126,63 @@ function runRegression(html){
   if(next){state=next;const undo=fusionUndoState3211();check('fusion undo restores exact quantities and individuals',!!undo&&JSON.stringify([undo.stock,undo.individuals])===beforeFusion);}
   else check('fusion undo restores exact quantities and individuals',false);
  }else check('fusion fixture found',false);
+
+
+ {
+ // Continuous transactions and simulated browser persistence.
+ state=fresh();state.mode='s';state.roadStage30=6;state.regionLimit=5;calcCache3170=null;recompute();
+ const target=ROOTS.find(k=>{const ps=recipe(k,'s');return ps.length===2&&ps[0]!==ps[1]&&ps.every(p=>Object.hasOwn(M,p)&&p!==k);});
+ if(!target)throw Error('No two-parent goal fixture');
+ const parents=recipe(target,'s');state.goals={[target]:100};state.stock={[target]:0,...Object.fromEntries(parents.map(k=>[k,100]))};
+ state.individuals=[];storageBaseline3170=localStorage.getItem(STORAGE);pendingOriginal32125=null;storageBlocked20=false;saveOK=true;tab='individual';
+ let fusionCount=0,undoCount=0,checksOk=true;
+ for(let n=0;n<35;n++){
+  calcCache3170=null;recompute();const next=fusionState3211(target,[]);
+  if(!next||!replaceState20(next)){checksOk=false;break;}fusionCount++;
+  if(!stockValid3170(state))checksOk=false;
+ }
+ check('35 continuous fusion transactions',checksOk&&fusionCount===35&&get(state.stock,target)===35&&parents.every(k=>get(state.stock,k)===65),{count:fusionCount,target,parents});
+ check('history retains 30 most recent records',state.history.length===30);
+ const smallReload=validateBackup20(JSON.parse(localStorage.getItem(STORAGE)));
+ check('continuous fusion save round trip',jsonEqual3227(smallReload.data,state)&&smallReload.notes.length===0);
+ state=smallReload.data;
+ for(let n=0;n<30;n++){const prev=fusionUndoState3211();if(!prev||!replaceState20(prev))break;undoCount++;}
+ check('30 continuous undo transactions',undoCount===30&&get(state.stock,target)===5&&parents.every(k=>get(state.stock,k)===95)&&state.history.length===0,undoCount);
+ let editCount=0;const startOne=get(state.stock,'1');
+ for(let n=0;n<100;n++){const next=stockDelta3197(state,'1',1);if(!next||!replaceState20(next))break;editCount++;}
+ check('100 sequential inventory registrations',editCount===100&&get(state.stock,'1')===startOne+100&&stockValid3170(state),editCount);
+ // Large fixture: 2,000 stable ledger rows; 30 valid two-parent quantity transactions.
+ const big=fresh();big.mode='s';big.goals={[target]:100};big.roadStage30=6;big.stock={[target]:30,...Object.fromEntries(parents.map(k=>[k,70]))};
+ const bigIds=Object.keys(M).filter(k=>k!==target&&!parents.includes(k));
+ for(let i=0;i<2000;i++){const id=bigIds[i%bigIds.length];add(big.stock,id,1);big.individuals.push(cleanIndividual({uid:'istress'+i,species:id,lv:25,nick:'耐久テスト'+i,lock:i%4===0}));}
+ for(let n=0;n<30;n++)big.history.push({id:target,before:{[target]:n,...Object.fromEntries(parents.map(k=>[k,100-n]))},after:{[target]:n+1,...Object.fromEntries(parents.map(k=>[k,99-n]))},individualsBefore:big.individuals.slice(),individualsAfter:big.individuals.slice(),at:'2026-12-07T00:00:00.000Z'});
+ const legacy=JSON.stringify(big),packed=packState3227(big),parsed=JSON.parse(packed),unpacked=unpackHistory3227(parsed);
+ check('large history retains all 30 records',unpacked.history.length===30&&unpacked.history.every(h=>h.individualsBefore.length===2000&&h.individualsAfter.length===2000));
+ const {version:decodedVersion,...decoded}=unpacked;
+ check('large lossless compression',jsonEqual3227(big,decoded),{legacyChars:legacy.length,packedChars:packed.length,percent:Math.round((1-packed.length/legacy.length)*10000)/100});
+ check('compressed storage under simulated 5 MiB for current and recovery',(packed.length+packState3227(big,true).length)*2<5*1024*1024);
+ check('packed version is explicitly 31',parsed.version===31&&parsed.historyLedger3227.format===1);
+ // Changed and removed records, order, and a new UID.
+ const changed=fresh();changed.stock={'1':2,'2':1};const records=Array.from({length:4},(_,i)=>cleanIndividual({uid:'ichange'+i,species:'1',lv:20+i}));
+ changed.individuals=[records[3],{...records[1],lv:'50'},cleanIndividual({uid:'inew',species:'2'})];
+ changed.history=[{id:'2',before:{'1':4,'2':0},after:{'1':2,'2':1},individualsBefore:records,individualsAfter:changed.individuals,at:'2026-12-07T00:00:00.000Z'}];
+ const changedDecoded=unpackHistory3227(JSON.parse(packState3227(changed)));
+ check('changed records and order round trip',jsonEqual3227(changed.history,changedDecoded.history));
+ const corrupt=JSON.parse(packState3227(changed));corrupt.history[0].individualsBefore=[999999];
+ check('corrupt reference rejected',(()=>{try{unpackHistory3227(corrupt);return false;}catch(e){return true;}})());
+ check('wrong compact version rejected',(()=>{try{unpackHistory3227({...parsed,version:30});return false;}catch(e){return true;}})());
+ check('missing compact dictionary rejected',(()=>{try{unpackHistory3227({version:31});return false;}catch(e){return true;}})());
+ const legacyResult=validateBackup20({...changed,version:30});
+ check('legacy full snapshots still load',legacyResult.data.history.length===1&&legacyResult.data.history[0].individualsBefore.length===4);
+ const compactSmall=validateBackup20(JSON.parse(packState3227(legacyResult.data,true)));
+ check('compact restore retains legacy history and no migration warning',jsonEqual3227(legacyResult.data,compactSmall.data)&&compactSmall.notes.length===0);
+ state=big;storageBaseline3170=localStorage.getItem(STORAGE);pendingOriginal32125=null;saveOK=true;storageBlocked20=false;
+ check('large history saves to mock storage',save()===true&&localStorage.getItem(STORAGE).length===packed.length);
+ load20();
+ check('large history reload without migration',saveOK&&!storageBlocked20&&pendingOriginal32125===null&&state.history.length===30&&state.individuals.length===2000);
+ const restoredBig=fusionUndoState3211();
+ check('large history undo preserves individual records',!!restoredBig&&restoredBig.history.length===29&&get(restoredBig.stock,target)===29&&jsonEqual3227(restoredBig.individuals,big.individuals));
+ }
 
  return results;
  })();`;
