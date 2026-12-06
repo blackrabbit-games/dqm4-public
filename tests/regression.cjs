@@ -1,5 +1,5 @@
 'use strict';
-// Synthetic regression suite; no actual browser data. Run: node tests/regression.cjs
+// Synthetic regression suite; no actual browser data. Includes Ver.3.22.6 operation checks. Run: node tests/regression.cjs
 function runRegression(html){
  const match=html.match(/<script[^>]*>([\s\S]*?)<\/script>/);
  if(!match||!/\brender\(\);\s*$/.test(match[1]))throw Error("Application script not found");
@@ -61,6 +61,72 @@ function runRegression(html){
  check('concurrent save protection',save()===false&&localStorage.getItem(STORAGE)===external);
  localStorage.setItem(STORAGE,packed);
  check('invalid data rejected',(()=>{try{validateBackup20({...state,individuals:[state.individuals[0],state.individuals[0]]});return false;}catch(e){return true;}})());
+
+ state=fresh();state.stock={'64':4,'1':5};state.individuals=[cleanIndividual({uid:'ioperation1',species:'64',goal:'64',copy:4,lv:25,skills:[{name:'テスト',sp:10}]})];
+ state.extraOrders=[{uid:'eoperation1',species:'1',qty:5,have:3,note:''}];state.gearStock15={'ゴールド':123};
+ storageBaseline3170=localStorage.getItem(STORAGE);storageBlocked20=false;saveOK=true;tab='stock';calcCache3170=null;recompute();
+ const snapshot=()=>JSON.stringify(state);
+ for(const [label,val] of [['empty',''],['negative','-1'],['decimal','2.5'],['exponent','1e2'],['overflow','100000']]){
+  const before=snapshot();const ok=editExtra('eoperation1','qty',val);check('extra invalid '+label,ok===false&&snapshot()===before);
+ }
+ {const before=snapshot();check('extra cannot reduce required below acquired',editExtra('eoperation1','qty','2')===false&&snapshot()===before);}
+ {const before=snapshot();check('extra cannot exceed required',editExtra('eoperation1','have','6')===false&&snapshot()===before);}
+ for(const [label,val] of [['empty',''],['negative','-1'],['decimal','1.5'],['exponent','1e2'],['overflow','100000000']]){
+  const before=snapshot();check('gear invalid '+label,setGearStock15('ゴールド',val)===false&&snapshot()===before);
+ }
+ check('goal cannot orphan allocated copy',goalReserveNext3211(state,'goals','64','3')===null);
+ check('goal can keep or increase allocated copies',!!goalReserveNext3211(state,'goals','64','4')&&!!goalReserveNext3211(state,'goals','64','5'));
+ check('direct count does not truncate paste',!directCountHTML3200('1').includes('maxlength="5"'));
+ const el=id=>document.getElementById(id);
+ el('extraSpecies').value='1';el('extraQty').value='1.5';el('extraNote').value='';
+ {const before=snapshot();check('add extra rejects fractional quantity',addExtra()===false&&snapshot()===before);}
+ const orig=state.extraOrders;
+ state.extraOrders=Array.from({length:500},(_,i)=>({uid:'ecap'+i,species:'1',qty:1,have:0,note:''}));el('extraQty').value='1';
+ {const before=snapshot();check('extra cap prevents reload truncation',addExtra()===false&&snapshot()===before);}
+ state.extraOrders=orig;
+ const set=(id,v)=>el(id).value=v;
+ set('iNick','');set('iLv','25');set('iPlus','');set('iSize','');set('iNature','');set('iGoal','64');set('iCopy','4');set('iNote','');
+ for(let i=0;i<3;i++){set('iSkill'+i,i===0?'テスト':'');set('iSP'+i,i===0?'10':'');}
+ for(const [field,value,reset] of [['iLv','101','25'],['iLv','1.5','25'],['iCopy','3.5','4'],['iSP0','-1','10'],['iSP0','3.5','10']]){
+  set(field,value);const before=snapshot();check('individual rejects '+field+'='+value,saveIndividual('ioperation1')===false&&snapshot()===before);set(field,reset);
+ }
+ check('valid integer input',countInput3200('１２３')===123&&countInput3200('99999')===99999&&countInput3200('100000')===null);
+ tab='individual';ledgerPage3224=0;individualSearch='operation';individualFilter='goal';roadStack30=[];render();
+ const backView=viewState3197();setTab('stock');back30();
+ check('back restores ledger search and filter',tab===backView.tab&&individualSearch==='operation'&&individualFilter==='goal');
+ const d=el('detail');d.open=true;window.detailId='1';const ticket=beginFusion3223('1');
+ {const before=snapshot();check('fusion rejects incorrect token',recordFusion13('1',ticket.token+1)===false&&snapshot()===before);}
+ state.stock['1']++;{const before=snapshot();check('fusion rejects stale ticket',recordFusion13('1',ticket.token)===false&&fusionTicket3223===null&&snapshot()===before);}
+ d.open=false;
+ check('stock rejects count below ledger',stockAbsolute3200(state,'64','0')===null);
+ check('stock accepts boundary 99999',stockAbsolute3200(state,'1','99999')?.stock['1']===99999);
+ check('atlas rejects stale draft',atlasDraftNext3200(state,{'1':{raw:'8',before:0}})===null);
+ check('atlas accepts current draft',atlasDraftNext3200(state,{'1':{raw:'8',before:get(state.stock,'1')}})?.stock['1']===8);
+ check('extra valid edit persists',editExtra('eoperation1','have','4')===true&&state.extraOrders[0].have===4);
+ check('extra valid quantity persists',editExtra('eoperation1','qty','６')===true&&state.extraOrders[0].qty===6);
+ el('extraQty').value='2';check('extra valid addition persists',addExtra()===true&&state.extraOrders.length===2&&state.extraOrders[1].qty===2);
+ check('gear upper boundary persists',setGearStock15('ゴールド','99999999')===true&&state.gearStock15['ゴールド']===99999999);
+ check('gear zero persists',setGearStock15('ゴールド','0')===true&&state.gearStock15['ゴールド']===0);
+ set('iLv','');set('iSP0','');check('individual optional blank persists',saveIndividual('ioperation1')===true&&state.individuals[0].lv===''&&state.individuals[0].skills[0].sp==='');
+ set('iLv','100');set('iSP0','99');check('individual valid values persist',saveIndividual('ioperation1')===true&&state.individuals[0].lv==='100'&&state.individuals[0].skills[0].sp==='99');
+ set('iLv','');el('iLv').validity={badInput:true};{const before=snapshot();check('individual browser bad input is rejected',saveIndividual('ioperation1')===false&&snapshot()===before);}delete el('iLv').validity;
+ set('iLv','100');set('iGoal','');check('unassign before lowering goal',saveIndividual('ioperation1')===true&&goalReserveNext3211(state,'goals','64','3')?.goals['64']===3);
+ state=fresh();state.mode='s';state.roadStage30=6;state.regionLimit=5;calcCache3170=null;recompute();
+ const childId=Object.keys(plan.fusions).find(k=>{const ps=recipe(k,state.mode);return get(plan.fusions,k)>0&&Object.hasOwn(M,k)&&ps.length===2&&ps[0]!==ps[1]&&ps.every(p=>Object.hasOwn(M,p)&&p!==k&&!get(state.goals,p));});
+ if(childId){
+  const ps=recipe(childId,state.mode);
+  state.stock=Object.fromEntries([...ps.map(k=>[k,1]),[childId,0]]);state.individuals=ps.map((k,i)=>cleanIndividual({uid:'ifusion'+i,species:k,lv:10}));
+  calcCache3170=null;recompute();
+  const beforeFusion=JSON.stringify([state.stock,state.individuals]);
+  const selected=state.individuals.slice();
+  const next=fusionState3211(childId,selected);
+  check('fusion consumes exact two selected parents',!!next&&ps.every(k=>get(next.stock,k)===0)&&get(next.stock,childId)===1&&next.individuals.length===0,{childId,ps,canFuse:canFuse(childId)});
+  selected[0].lock=true;check('fusion rejects locked parent',fusionState3211(childId,selected)===null);selected[0].lock=false;
+  check('fusion rejects duplicate parent',fusionState3211(childId,[selected[0],selected[0]])===null);
+  if(next){state=next;const undo=fusionUndoState3211();check('fusion undo restores exact quantities and individuals',!!undo&&JSON.stringify([undo.stock,undo.individuals])===beforeFusion);}
+  else check('fusion undo restores exact quantities and individuals',false);
+ }else check('fusion fixture found',false);
+
  return results;
  })();`;
  const el=()=>({innerHTML:"",value:"",textContent:"",open:false,remove(){},close(){this.open=false},showModal(){this.open=true},insertAdjacentHTML(){},scrollIntoView(){},append(){},appendChild(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{},querySelectorAll:()=>[],querySelector:()=>el(),addEventListener(){},setAttribute(){},removeAttribute(){},dataset:{},focus(){}});
