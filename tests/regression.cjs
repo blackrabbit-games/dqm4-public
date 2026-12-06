@@ -272,6 +272,72 @@ function runRegression(html){
  check('3229 compact load has no false migration',saveOK&&!storageBlocked20&&pendingOriginal32125===null&&state.history.length===2&&state.individuals.length===2);
  }
 
+
+ {
+ // Restore missing Ver.3.22.10 OCR/stock review tests.
+ const r=photoParse3230('スライム\nス ラ イ ム\nメタルスライム × ２\nドラゴン Lv. 25\nスライムベス 3体\nスライムらしきもの\n123\nスライム × 0');
+ const q=Object.fromEntries(r.rows.map(x=>[x.id,x.n]));
+ check('3230 exact name and explicit count aggregation',q['1']===2&&q['33']===2&&q['94']===1&&q['17']===3&&r.total===8);
+ check('3230 unknown text not auto matched',r.unknown.length===3);
+ check('3230 no substring matching',photoParse3230('メタルスライム').rows.length===1&&photoParse3230('メタルスライム').rows[0].id==='33');
+ check('3230 ambiguous name rejected',photoParse3230('テスト',new Map([['テスト',['1','33']]])).rows.length===0);
+ check('3230 overflow rejected',photoParse3230('スライム × 99999\nスライム').total===99999&&photoParse3230('スライム × 99999\nスライム').unknown.length===1);
+ check('3230 input limit',(()=>{try{photoParse3230('a'.repeat(100001));return false;}catch(e){return true;}})());
+ const f=fresh();f.stock={'1':5,'33':3,'94':2};f.individuals=[cleanIndividual({uid:'iphoto',species:'1',lock:true})];f.reserve={'1':1};
+ const prev=JSON.stringify(f),draft={sig:stateSignature3228(f),rows:[{id:'1',n:2},{id:'33',n:1}]};
+ const next=photoDraftNext3230(f,draft,[{id:'1',value:'2'}]);
+ check('3230 absolute count not additive',!!next&&next.stock['1']===2);
+ check('3230 unselected stock preserved',!!next&&next.stock['33']===3&&next.stock['94']===2);
+ check('3230 original state and individual lock preserved',!!next&&JSON.stringify(f)===prev&&jsonEqual3227(next.individuals,f.individuals)&&jsonEqual3227(next.reserve,f.reserve));
+ check('3230 ledger floor',photoDraftNext3230(f,draft,[{id:'1',value:'0'}])===null);
+ check('3230 duplicate id rejected',photoDraftNext3230(f,draft,[{id:'1',value:'2'},{id:'1',value:'3'}])===null);
+ check('3230 invalid virtual ids rejected',photoNext3230(f,[{id:'__proto__',value:'4'}])===null&&photoNext3230(f,[{id:'1~1',value:'4'}])===null);
+ check('3230 unrecognized id rejected',photoDraftNext3230(f,draft,[{id:'94',value:'5'}])===null);
+ check('3230 fractional quantity rejected',photoDraftNext3230(f,draft,[{id:'1',value:'1.5'}])===null);
+ const edited=cloneState3228(f);edited.stock['94']++;
+ check('3230 stale preview refused',photoDraftNext3230(edited,draft,[{id:'1',value:'2'}])===null);
+ check('3230 empty selection refused',photoDraftNext3230(f,draft,[])===null);
+ check('3230 same count is no-op',photoDraftNext3230(f,draft,[{id:'1',value:'5'}])===null);
+ state=f;tab='stock';calcCache3170=null;recompute();render();
+ check('3230 stock shortcut generated',document.getElementById('main').innerHTML.includes('openPhoto3230()'));
+ tab='gallery';render();check('3230 gallery shortcut generated',document.getElementById('main').innerHTML.includes('openPhoto3230()'));
+ document.getElementById('photoText3230').value='スライム\nスライム\n不明';
+ const preview=photoAnalyze3230();
+ check('3230 review unselected and unknown',preview.total===2&&document.getElementById('photoResults3230').innerHTML.includes('photoCheck3230_1')&&!document.getElementById('photoResults3230').innerHTML.includes('type="checkbox" checked')&&document.getElementById('photoResults3230').innerHTML.includes('不明'));
+ photoInvalidate3230();check('3230 editing invalidates review',photoDraft3230===null&&document.getElementById('photoCommit3230').disabled===true);
+ storageBlocked20=false;saveOK=true;pendingOriginal32125=null;storageBaseline3170=localStorage.getItem(STORAGE);
+ check('3230 atomic persistence and reload',!!next&&replaceState20(next)&&jsonEqual3227(validateBackup20(JSON.parse(localStorage.getItem(STORAGE))).data,next));
+ }
+ {
+ state=fresh();state.mode='s';state.roadStage30=0;state.regionLimit=0;calcCache3170=null;recompute();
+ const snapshot=stateSignature3228(state),g=allRail35().goals['107'],routes=goalRouteOptions3231('107');
+ check('3231 catalog route 83+267 in scout mode',routes.some(v=>rawParts(v).join(',')==='83,267')&&rawRecipe('107','s').length===0);
+ const progress=goalProgress3231(g,0);
+ check('3231 future goal does not show zero total',progress.all.total>0&&progress.now.total===0&&progress.later===progress.all.total);
+ const card=goalCard35(g,0);
+ check('3231 full period and current stage both visible',card.includes('全期間の残り')&&card.includes('現在の地方までの工程なし'));
+ const all=goalsList35();
+ check('3231 all 26 goal cards have three shortcuts',Object.keys(allRail35().goals).length===26&&(all.match(/class="goalCapture3231"/g)||[]).length===26&&(all.match(/class="goalFusion3231"/g)||[]).length===26&&(all.match(/class="goalTree3231"/g)||[]).length===26);
+ check('3231 quantities remain 29',sum(state.goals)===29);
+ check('3231 direct route names exact location and strong enemy',goalRouteDirect3231('107').includes('タイボク/シデン棚田(昼夜・強敵)')&&goalRouteDirect3231('107').includes('後の地方'));
+ check('3231 alternate parents named',goalRouteFusion3231('107').includes('スカイドラゴン')&&goalRouteFusion3231('107').includes('シードッグ')&&goalRouteFusion3231('107').includes('別の登録候補'));
+ check('3231 open direct dialog',openGoalRoute3231('107','direct')===true&&document.getElementById('goalRoute3231').open&&document.getElementById('goalRouteBody3231').innerHTML.includes('シデン棚田'));
+ check('3231 open fusion dialog',openGoalRoute3231('107','fusion')===true&&document.getElementById('goalRouteBody3231').innerHTML.includes('シードッグ'));
+ check('3231 parent drilldown displays both routes',goalRouteDrill3231('83')===true&&document.getElementById('goalRouteBody3231').innerHTML.includes('直接入手候補'));
+ check('3231 cycle drill blocked',goalRouteDrill3231('107')===false);
+ check('3231 parent back restores same goal',goalRouteBack3231()===true&&document.getElementById('goalRouteTitle3231').textContent.includes('ワイバーンドッグ'));
+ check('3231 invalid species rejected',openGoalRoute3231('__proto__','direct')===false&&goalRouteOptions3231('1~1').length===0);
+ tab='goals30';roadStack30=[];
+ check('3231 reference tree opens only selected goal',openGoalFullTree3231('107')===true&&tab==='tree3164'&&treeFocus3165==='107'&&treeMode3164==='reference'&&treeVisibleGroups3165().length===1);
+ check('3231 full tree shortcut preserves state',stateSignature3228(state)===snapshot);
+ state.roadStage30=null;
+ check('3231 unset stage distinguished',goalProgress3231(g).now===null&&goalCard35(g).includes('現在の進行地方を設定'));
+ state.roadStage30=2;
+ check('3231 reached capture stage labeled',goalRouteDirect3231('107').includes('到達地方の候補'));
+ const four=Object.keys(M).find(id=>goalRouteOptions3231(id).some(v=>rawParts(v).length===4));
+ check('3231 four-parent route explicitly explained',!!four&&goalRouteFusion3231(four).includes('指定祖父母4体'));
+ }
+
  return results;
  })();`;
  const el=()=>({innerHTML:"",value:"",textContent:"",open:false,remove(){},close(){this.open=false},showModal(){this.open=true},insertAdjacentHTML(){},scrollIntoView(){},append(){},appendChild(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{},querySelectorAll:()=>[],querySelector:()=>el(),addEventListener(){},setAttribute(){},removeAttribute(){},dataset:{},focus(){}});
