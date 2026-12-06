@@ -184,6 +184,52 @@ function runRegression(html){
  check('large history undo preserves individual records',!!restoredBig&&restoredBig.history.length===29&&get(restoredBig.stock,target)===29&&jsonEqual3227(restoredBig.individuals,big.individuals));
  }
 
+
+ {
+ // Use an independent large fixture with deliberately duplicated history objects.
+ const sample=fresh();sample.mode='s';sample.roadStage30=6;sample.goals={'64':100};
+ sample.stock={'64':30,'63':70,'363':70,'1':2000};
+ sample.individuals=Array.from({length:2000},(_,i)=>cleanIndividual({uid:'imem'+i,species:'1',nick:'履歴'+i,lv:20,lock:i%4===0,skills:[{name:'記録',sp:10}]}));
+ for(let n=0;n<30;n++)sample.history.push({id:'64',before:{'64':n,'63':100-n,'363':100-n},after:{'64':n+1,'63':99-n,'363':99-n},individualsBefore:JSON.parse(JSON.stringify(sample.individuals)),individualsAfter:JSON.parse(JSON.stringify(sample.individuals)),at:'2026-12-07T00:00:00.000Z'});
+ const uniqueRows=h=>new Set(h.flatMap(x=>[...x.individualsBefore,...x.individualsAfter])).size;
+ const beforeRows=uniqueRows(sample.history);
+ const optimized=cloneState3228(sample),afterRows=uniqueRows(optimized.history);
+ check('history object sharing count',beforeRows===120000&&afterRows===2000,{beforeRows,afterRows});
+ check('sharing preserves every history field',jsonEqual3227(sample,optimized));
+ const oldHistory=optimized.history,oldEntry=oldHistory[0],row=oldEntry.individualsBefore[0];
+ const cloned=cloneState3228(optimized);
+ check('transaction reuses immutable entries',cloned.history!==oldHistory&&cloned.history.every((x,i)=>x===oldHistory[i]));
+ check('history records deeply immutable',Object.isFrozen(oldEntry)&&Object.isFrozen(oldEntry.individualsBefore)&&Object.isFrozen(row)&&Object.isFrozen(row.skills)&&Object.isFrozen(row.skills[0]));
+ cloned.individuals[0].skills[0].sp='99';cloned.individuals[0].lock=false;cloned.stock['1']++;
+ check('live edits cannot modify history or previous state',row.skills[0].sp==='10'&&row.lock===true&&optimized.individuals[0].skills[0].sp==='10'&&optimized.stock['1']===2000);
+ const sig=stateSignature3228(optimized);
+ check('compact signature is materially smaller',sig.length<JSON.stringify(sample).length/10,{compactChars:sig.length,expandedChars:JSON.stringify(sample).length});
+ check('signature unchanged for independent identical clone',sig===stateSignature3228(cloneState3228(optimized)));
+ check('signature changes with live individual and stock edits',sig!==stateSignature3228(cloned));
+ const changedHistory=cloneState3228(optimized);changedHistory.history.pop();
+ check('signature changes when history changes',sig!==stateSignature3228(changedHistory));
+ const round=validateBackup20(JSON.parse(packState3227(optimized,true)));
+ check('compressed load shares immutable rows',uniqueRows(round.data.history)===2000&&round.notes.length===0);
+ check('packed compatibility preserved',packState3227(optimized)===packState3227(sample)&&jsonEqual3227(round.data,optimized));
+ state=optimized;storageBaseline3170=localStorage.getItem(STORAGE);saveOK=true;storageBlocked20=false;pendingOriginal32125=null;tab='individual';calcCache3170=null;recompute();
+ const next=fusionState3211('64',[]);
+ check('large history next fusion preserves older entries',!!next&&next.history.length===30&&next.history[0]===oldHistory[1]&&uniqueRows(next.history)===2000);
+ if(next){
+  check('large fusion commits and rereads',replaceState20(next)&&jsonEqual3227(validateBackup20(JSON.parse(localStorage.getItem(STORAGE))).data,state));
+  const undo=fusionUndoState3211();
+  check('large history undo after optimization',!!undo&&undo.stock['64']===30&&undo.individuals.length===2000&&undo.history.length===29);
+  if(undo){undo.individuals[0].skills[0].sp='50';check('undo ledger is mutable and isolated',undo.individuals[0].skills[0].sp==='50'&&state.history.at(-1).individualsBefore[0].skills[0].sp==='10');}
+  else check('undo ledger is mutable and isolated',false);
+ }else{check('large fusion commits and rereads',false);check('large history undo after optimization',false);check('undo ledger is mutable and isolated',false);}
+ const countBefore=state;
+ const qtyNext=stockDelta3197(state,'1',1);
+ check('quantity update shares historical entries',!!qtyNext&&qtyNext.history.every((x,i)=>x===countBefore.history[i]));
+ const receipt=makeReceipt3189(state,qtyNext,'1',1);
+ check('compact acquisition receipt supports undo',!!receipt&&jsonEqual3227(undoState3189(qtyNext,receipt),state));
+ const stale=cloneState3228(qtyNext);stale.individuals[0].lv='33';
+ check('compact acquisition receipt rejects later edits',undoState3189(stale,receipt)===null);
+ }
+
  return results;
  })();`;
  const el=()=>({innerHTML:"",value:"",textContent:"",open:false,remove(){},close(){this.open=false},showModal(){this.open=true},insertAdjacentHTML(){},scrollIntoView(){},append(){},appendChild(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{},querySelectorAll:()=>[],querySelector:()=>el(),addEventListener(){},setAttribute(){},removeAttribute(){},dataset:{},focus(){}});
