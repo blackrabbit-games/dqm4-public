@@ -230,6 +230,48 @@ function runRegression(html){
  check('compact acquisition receipt rejects later edits',undoState3189(stale,receipt)===null);
  }
 
+
+ {
+ // Ver.3.22.9: cache keys must retain exact values, order and persistence bytes.
+ const sample=fresh();sample.mode='s';sample.goals={'64':100};sample.stock={'64':2,'63':98,'363':98,'1':2};
+ sample.individuals=[cleanIndividual({uid:'icache1',species:'1',lv:20,skills:[{name:'cache',sp:10}]}),cleanIndividual({uid:'icache2',species:'1',lv:21})];
+ for(let n=0;n<2;n++)sample.history.push({id:'64',before:{'64':n,'63':100-n,'363':100-n},after:{'64':n+1,'63':99-n,'363':99-n},individualsBefore:sample.individuals.slice(),individualsAfter:sample.individuals.slice(),at:'2026-12-07T00:00:00.000Z'});
+ const s=cloneState3228(sample),raw=x=>JSON.parse(JSON.stringify(x)),exact=x=>packState3227(x)===packState3227(raw(x));
+ const initial=packState3227(s);
+ check('3229 repeated signature byte equality',initial===stateSignature3228(s)&&initial===packState3227(s,true)&&exact(s));
+ s.stock['1']++;check('3229 in-place stock invalidation',initial!==packState3227(s)&&exact(s));
+ s.stock['1']--;check('3229 stock reversal returns original bytes',initial===packState3227(s));
+ s.individuals[0].skills[0].sp='99';check('3229 nested skill invalidation',initial!==packState3227(s)&&exact(s));
+ s.individuals[0].skills[0].sp='10';s.individuals[0].lock=true;
+ check('3229 nested protection invalidation',initial!==packState3227(s)&&exact(s));
+ s.individuals[0].lock=false;s.individuals.reverse();
+ check('3229 ledger order invalidation',initial!==packState3227(s)&&exact(s));
+ s.individuals.reverse();s.history.reverse();
+ check('3229 history order invalidation',initial!==packState3227(s)&&exact(s));
+ s.history.reverse();s.history.pop();
+ check('3229 history removal invalidation',initial!==packState3227(s)&&exact(s));
+ const unsealed=raw(sample),unsealedBefore=packState3227(unsealed);
+ unsealed.history[0].individualsBefore[0].skills[0].sp='77';
+ check('3229 mutable history bypasses cache',unsealedBefore!==packState3227(unsealed)&&unpackHistory3227(JSON.parse(packState3227(unsealed))).history[0].individualsBefore[0].skills[0].sp==='77');
+ const alias=cloneState3228(sample);alias.individuals[0]=alias.history[0].individualsBefore[0];
+ check('3229 frozen live alias safely bypasses cache',exact(alias));
+ const empty=fresh();
+ check('3229 legacy no-history format unchanged',packState3227(empty)===JSON.stringify(empty)&&packState3227(empty,true)===JSON.stringify({version:30,...empty}));
+ const before=cloneState3228(sample),next=stockDelta3197(before,'1',1),r=makeReceipt3189(before,next,'1',1);
+ check('3229 receipt preserves exact original snapshot',!!r&&jsonEqual3227(undoState3189(next,r),before));
+ const invalid=cloneState3228(next);invalid.individuals[0].skills[0].sp='66';
+ check('3229 receipt rejects unrelated nested changes',makeReceipt3189(before,invalid,'1',1)===null);
+ for(let i=0;i<5;i++){const varied=cloneState3228(sample);varied.individuals[0].lv=String(30+i);packState3227(varied);}
+ check('3229 cache bounded',packCache3229.length<=2&&packCache3229.every(e=>e.snapshots.length<=2));
+ const legacyRaw=JSON.stringify({...fresh(),version:30,unknown3229:'migration preservation'});
+ localStorage.setItem(STORAGE,legacyRaw);storageBlocked20=false;load20();
+ check('3229 migration warning still preserves exact original',saveOK&&pendingOriginal32125===legacyRaw&&migrationNote20.includes('unknown3229'));
+ check('3229 original archived before replacement',save()===true&&migrationArchive32125().includes(legacyRaw)&&pendingOriginal32125===null);
+ const compact=packState3227(cloneState3228(sample));
+ localStorage.setItem(STORAGE,compact);storageBlocked20=false;load20();
+ check('3229 compact load has no false migration',saveOK&&!storageBlocked20&&pendingOriginal32125===null&&state.history.length===2&&state.individuals.length===2);
+ }
+
  return results;
  })();`;
  const el=()=>({innerHTML:"",value:"",textContent:"",open:false,remove(){},close(){this.open=false},showModal(){this.open=true},insertAdjacentHTML(){},scrollIntoView(){},append(){},appendChild(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{},querySelectorAll:()=>[],querySelector:()=>el(),addEventListener(){},setAttribute(){},removeAttribute(){},dataset:{},focus(){}});
