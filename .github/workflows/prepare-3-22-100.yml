@@ -1,0 +1,25 @@
+name: Prepare 3.22.100 release blob
+on:
+  push:
+    branches:
+      - 'release/3.22.100-prepare'
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify baseline and exact tested output
+        run: |
+          test "$(git hash-object index.html)" = "9c84b54bacb397d072d8ac371673620d09a92bed"
+          python3 tools/apply_3_22_100.py
+          test "$(git hash-object index.html)" = "ff10d2fa2da35a8a42d58b6c696a073177e218fe"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Generate verified Ver.3.22.100 HTML"
+          git push origin HEAD:release/3.22.100-prepare
