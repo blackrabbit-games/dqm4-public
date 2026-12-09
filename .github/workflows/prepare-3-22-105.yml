@@ -1,0 +1,29 @@
+name: Prepare verified 3.22.105
+on:
+  push:
+    branches:
+      - 'release/3.22.105-prepare'
+    paths:
+      - '.github/workflows/prepare-3-22-105.yml'
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply patch and verify exact QA hash
+        run: |
+          test "$(git hash-object index.html)" = "b0e4830ad05193817ec329be1f26a51c8d594e78"
+          python3 tools/apply_3_22_105.py
+          test "$(git hash-object index.html)" = "43a64b02591613f04539c69d5a38080288401761"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          test "$(git diff --cached --name-only)" = "index.html"
+          git commit -m "Prepare tested Ver.3.22.105"
+          git push origin HEAD:release/3.22.105-prepare
