@@ -125,6 +125,13 @@ jobs:
         run: |
           test "$(git hash-object tests/public-search-qa.cjs)" = ee51140777dc6f5b8aa8510732fd9e59da79a1a1
           node tests/public-search-qa.cjs
+      - name: Synthetic intermediate registration QA
+        if: always()
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git hash-object tests/public-intermediate-qa.cjs)" = bc4ead07975975e6ac12a7344525f0de5db583aa
+          node tests/public-intermediate-qa.cjs
       - name: Verify HTML unchanged
         if: always()
         run: test "$(git hash-object index.html)" = f0f6a3606ab25b01aeb3c87d2dadd6ad9d80c331
