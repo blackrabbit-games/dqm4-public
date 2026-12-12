@@ -25,10 +25,12 @@ jobs:
           set -eu
           test "$(git hash-object index.html)" = f0f6a3606ab25b01aeb3c87d2dadd6ad9d80c331
           node -e "const fs=require('node:fs'); const h=fs.readFileSync('index.html','utf8'); if(!/<title>[^<]*Ver\\.3\\.22\\.149\\s*<\\/title>/.test(h)) throw Error('unexpected version'); console.log('PASS approved public HTML');"
+      - name: Install DOM template parser
+        run: npm install --no-save --no-package-lock jsdom@26.1.0
       - name: Existing public synthetic regression
         run: |
           set -eu
-          test "$(git hash-object tests/regression.cjs)" = 20a570a8c8edf0964404280a2f7a0dbc9e5af539
+          test "$(git hash-object tests/regression.cjs)" = 6519c53da96a47815812e9f669ac0faff02b0707
           set +e
           node -e 'try {require("./tests/regression.cjs")} catch(e) {console.error("QA_EXCEPTION "+e.name); if(e instanceof ReferenceError || e instanceof TypeError) console.error("QA_MESSAGE "+String(e.message).replace(/[^a-zA-Z0-9_. ()-]/g,"?").slice(0,200)); console.error(String(e.stack).split("\n").slice(1,5).filter(x=>/^\s+at /.test(x)).join("\n")); process.exitCode=1;}' > /tmp/public-qa-regression.log 2>&1
           result=$?
