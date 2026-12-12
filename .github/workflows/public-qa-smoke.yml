@@ -11,7 +11,7 @@ permissions:
 jobs:
   smoke:
     if: github.ref == 'refs/heads/qa/public-smoke-322149'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
       - name: Existing public synthetic regression
         run: |
           set -eu
-          test "$(git hash-object tests/regression.cjs)" = a9d5319d3c7e5b9d76e07f4bff905a541d28851b
+          test "$(git hash-object tests/regression.cjs)" = d226a8d92967ec9edf5eec50ac76158ab328c7e1
           node tests/regression.cjs > /tmp/public-qa-regression.log 2>&1 || { grep -q 'Application script not found' /tmp/public-qa-regression.log && echo 'Legacy regression parser rejected current script ending' || echo 'Public regression failed; detailed diagnosis required'; exit 1; }
           tail -n 1 /tmp/public-qa-regression.log
       - name: Verify HTML unchanged
@@ -36,7 +36,7 @@ jobs:
         run: test "$(git hash-object index.html)" = f0f6a3606ab25b01aeb3c87d2dadd6ad9d80c331
   browser:
     if: github.ref == 'refs/heads/qa/public-smoke-322149'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
