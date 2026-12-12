@@ -2,8 +2,9 @@
 // Synthetic regression suite; no actual browser data. Includes lossless history and sequential transaction tests. Includes Ver.3.22.6 operation checks. Run: node tests/regression.cjs
 function runRegression(html){
  const match=html.match(/<script[^>]*>([\s\S]*?)<\/script>/);
- if(!match||!/\brender\(\);\s*$/.test(match[1]))throw Error("Application script not found");
- const code=match[1].replace(/render\(\);\s*$/,"");
+ const ending=/\brender\(\);\s*(?:versionInit3280\(\);\s*)?$/;
+ if(!match||!ending.test(match[1]))throw Error("Application script not found");
+ const code=match[1].replace(ending,"");
  const checks=String.raw`
  return (()=> {
  const results=[];
