@@ -341,7 +341,7 @@ function runRegression(html){
 
  return results;
  })();`;
- const el=()=>({innerHTML:"",value:"",textContent:"",open:false,remove(){},close(){this.open=false},showModal(){this.open=true},insertAdjacentHTML(){},scrollIntoView(){},append(){},appendChild(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{},querySelectorAll:()=>[],querySelector:()=>el(),addEventListener(){},setAttribute(){},removeAttribute(){},dataset:{},focus(){}});
+ const el=()=>({innerHTML:"",value:"",textContent:"",open:false,children:[],remove(){},close(){this.open=false},showModal(){this.open=true},insertAdjacentHTML(){},scrollIntoView(){},append(){},appendChild(){},classList:{add(){},remove(){},toggle(){},contains(){return false}},style:{},querySelectorAll:()=>[],querySelector:()=>el(),addEventListener(){},setAttribute(){},removeAttribute(){},dataset:{},focus(){}});
  const elements=new Map();
  const document={getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},querySelector:()=>el(),querySelectorAll:()=>[],createElement:()=>el(),addEventListener(){},body:el(),documentElement:el()};
  const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
