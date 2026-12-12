@@ -28,7 +28,7 @@ jobs:
       - name: Existing public synthetic regression
         run: |
           set -eu
-          test "$(git hash-object tests/regression.cjs)" = d226a8d92967ec9edf5eec50ac76158ab328c7e1
+          test "$(git hash-object tests/regression.cjs)" = b39658907bde6fa1da37a1e57a4075079e7291d0
           set +e
           node -e 'try {require("./tests/regression.cjs")} catch(e) {console.error("QA_EXCEPTION "+e.name); if(e instanceof ReferenceError || e instanceof TypeError) console.error("QA_MESSAGE "+String(e.message).replace(/[^a-zA-Z0-9_. ()-]/g,"?").slice(0,200)); console.error(String(e.stack).split("\n").slice(1,5).filter(x=>/^\s+at /.test(x)).join("\n")); process.exitCode=1;}' > /tmp/public-qa-regression.log 2>&1
           result=$?
