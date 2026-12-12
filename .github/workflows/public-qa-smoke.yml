@@ -118,6 +118,13 @@ jobs:
         run: |
           test "$(git hash-object tests/public-data-integrity.cjs)" = 15d381aa2f28287c51378ba14f0dcc4fa928d79d
           node tests/public-data-integrity.cjs
+      - name: Synthetic search and recommendation QA
+        if: always()
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git hash-object tests/public-search-qa.cjs)" = ee51140777dc6f5b8aa8510732fd9e59da79a1a1
+          node tests/public-search-qa.cjs
       - name: Verify HTML unchanged
         if: always()
         run: test "$(git hash-object index.html)" = f0f6a3606ab25b01aeb3c87d2dadd6ad9d80c331
