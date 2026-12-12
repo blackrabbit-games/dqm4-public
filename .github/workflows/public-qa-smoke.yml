@@ -1,0 +1,36 @@
+name: Public QA baseline smoke
+on:
+  push:
+    branches:
+      - qa/public-smoke-322149
+    paths:
+      - '.github/workflows/public-qa-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/qa/public-smoke-322149'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check approved public HTML
+        run: |
+          set -eu
+          test "$(git hash-object index.html)" = f0f6a3606ab25b01aeb3c87d2dadd6ad9d80c331
+          node -e "const fs=require('node:fs'); const h=fs.readFileSync('index.html','utf8'); if(!/<title>[^<]*Ver\\.3\\.22\\.149\\s*<\\/title>/.test(h)) throw Error('unexpected version'); console.log('PASS approved public HTML');"
+      - name: Existing public synthetic regression
+        run: |
+          set -eu
+          test "$(git hash-object tests/regression.cjs)" = a9d5319d3c7e5b9d76e07f4bff905a541d28851b
+          node tests/regression.cjs > /tmp/public-qa-regression.log 2>&1 || { echo 'Public regression failed'; exit 1; }
+          tail -n 1 /tmp/public-qa-regression.log
+      - name: Verify HTML unchanged
+        if: always()
+        run: test "$(git hash-object index.html)" = f0f6a3606ab25b01aeb3c87d2dadd6ad9d80c331
