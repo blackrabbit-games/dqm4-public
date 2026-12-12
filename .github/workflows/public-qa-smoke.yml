@@ -34,7 +34,9 @@ jobs:
           result=$?
           set -e
           if [ "$result" -ne 0 ]; then
-            grep -E '^QA_EXCEPTION |^QA_MESSAGE |^ +at |^FAIL |^[0-9]+/[0-9]+ passed
+            grep -E '^QA_EXCEPTION |^QA_MESSAGE |^ +at |^FAIL |^[0-9]+/[0-9]+ passed$' /tmp/public-qa-regression.log | cut -c1-200 | head -80 || true
+            exit "$result"
+          fi
           tail -n 1 /tmp/public-qa-regression.log
       - name: Verify HTML unchanged
         if: always()
