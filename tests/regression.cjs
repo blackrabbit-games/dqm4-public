@@ -346,7 +346,9 @@ function runRegression(html){
  const document={getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},querySelector:()=>el(),querySelectorAll:()=>[],createElement:()=>el(),addEventListener(){},body:el(),documentElement:el()};
  const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
  const window={addEventListener(){},scrollTo(){},location:{},matchMedia:()=>({matches:false})};
- return new Function("window","document","localStorage","sessionStorage","location","navigator","history","requestAnimationFrame","setTimeout","clearTimeout","scrollY","CSS",code+"\n"+checks)(window,document,storage,storage,{},{},{},()=>0,()=>0,()=>{},0,{escape:s=>s});
+ // Observer delivery is browser-only; exercise it in real Chromium/WebKit QA, not the synthetic DOM.
+ class MockMutationObserver { constructor(callback){if(typeof callback!=="function")throw TypeError("Observer callback required");this.callback=callback;} observe(target,options){if(!target||!options)throw TypeError("Observer target/options required");} disconnect(){} takeRecords(){return [];} }
+ return new Function("window","document","localStorage","sessionStorage","location","navigator","history","requestAnimationFrame","setTimeout","clearTimeout","scrollY","CSS","MutationObserver",code+"\n"+checks)(window,document,storage,storage,{},{},{},()=>0,()=>0,()=>{},0,{escape:s=>s},MockMutationObserver);
 }
 const fs=require('node:fs'),path=require('node:path');
 const result=runRegression(fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8'));
