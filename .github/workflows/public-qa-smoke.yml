@@ -111,6 +111,13 @@ jobs:
             } finally {await browser.close();}
           })().catch(e=>{console.error('Browser smoke failed: '+e.name);process.exitCode=1;});
           NODE
+      - name: Synthetic data integrity checks
+        if: always()
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          test "$(git hash-object tests/public-data-integrity.cjs)" = 15d381aa2f28287c51378ba14f0dcc4fa928d79d
+          node tests/public-data-integrity.cjs
       - name: Verify HTML unchanged
         if: always()
         run: test "$(git hash-object index.html)" = f0f6a3606ab25b01aeb3c87d2dadd6ad9d80c331
